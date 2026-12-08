@@ -91,19 +91,83 @@ echo $XDG_SESSION_TYPE               # must be x11
 
 ## Releasing (maintainers)
 
-Releases are automated. Bump the version, then tag:
+Releases are built and published by CI when a version tag is pushed. **Never create a release by hand
+in the GitHub UI** — see [What not to do](#what-not-to-do).
+
+The order matters: the version bump has to be **on `main` before the tag is pushed**, because CI
+refuses a tag whose commit still carries the old version.
+
+### 1. Prepare the release commit (on `develop`)
+
+Bump the version everywhere it appears — CI checks that they agree:
+
+| File | Change |
+|------|--------|
+| `meeting_recorder/__init__.py` | `__version__ = "X.Y.Z"` |
+| `pyproject.toml` | `version = "X.Y.Z"` |
+| `README.md` | the version badge, and the `meeting-recorder_X.Y.Z_all.deb` install line |
+| `packaging/meeting-recorder.1` | the `.TH` line: version and month |
+| `CHANGELOG.md` | rename `## [Unreleased]` to `## [X.Y.Z] — YYYY-MM-DD`, and add the `[X.Y.Z]:` link at the bottom |
+| `debian/changelog` | a new entry at the top |
+
+`git grep -n "<old version>"` should then only find it in `CHANGELOG.md` and `debian/changelog`.
 
 ```bash
-# 1. bump __version__ in meeting_recorder/__init__.py and version in pyproject.toml,
-#    the README badge/filename, the man page .TH line, and add a CHANGELOG section
-git commit -am "Release vX.Y.Z"
-git tag -a vX.Y.Z -m "vX.Y.Z"
-git push --follow-tags
+python3 tests/run_tests.py
+./packaging/build-deb.sh          # must produce dist/meeting-recorder_X.Y.Z_all.deb
+git commit -am "Release X.Y.Z"
+git push origin develop
 ```
 
-Pushing the tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which
-builds the `.deb`, extracts the matching `CHANGELOG.md` section as the release notes, and publishes
-the GitHub Release with the package attached.
+### 2. Merge it into `main`
+
+Open a pull request `develop` → `main` and **merge it** — opening it is not enough. Then:
+
+```bash
+git switch main && git pull
+grep __version__ meeting_recorder/__init__.py   # must print "X.Y.Z"
+```
+
+If it still prints the old version, the merge has not happened: stop here.
+
+### 3. Tag `main` and push the tag
+
+```bash
+git tag -a vX.Y.Z -m "vX.Y.Z"
+git push origin vX.Y.Z
+```
+
+That runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
+
+1. checks the tag matches `__version__`,
+2. runs the tests, builds the `.deb` and test-installs it,
+3. assembles the release notes from this version's `CHANGELOG.md` section plus
+   [`.github/release-footer.md`](.github/release-footer.md) (the *Install* section),
+4. publishes the GitHub Release — titled with the bare tag, `vX.Y.Z` — with the `.deb` attached,
+5. calls [`apt-repo.yml`](.github/workflows/apt-repo.yml) to publish the package to the APT repository.
+
+Follow it in the **Actions** tab.
+
+### What not to do
+
+- **Don't create or publish the release in the GitHub UI.** A hand-made release has no `.deb`, no
+  *Install* section, and only whatever notes were pasted in. Publishing it also starts `apt-repo.yml`
+  on its own, which builds whatever the tag points at.
+- **Don't tag before the release commit is merged into `main`.** The tag lands on the old version
+  and CI fails at *Check the tag matches the source version*.
+
+### Fixing a tag that went out wrong
+
+If CI failed at *Check the tag matches the source version* (or *Check the built version matches the
+tag*), the tag is on the wrong commit. Delete it on GitHub and locally:
+
+```bash
+git push origin :refs/tags/vX.Y.Z
+git tag -d vX.Y.Z
+```
+
+If a release was created for that tag, delete it on the **Releases** page too — deleting only the
+tag leaves the release behind as a draft. Then redo steps 2 and 3.
 
 ## License
 
