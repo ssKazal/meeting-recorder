@@ -97,20 +97,20 @@ Once installed there's nothing to do — join a call and answer the popup. Recor
 
 ### Tray controls
 
-While recording, an icon appears in the top bar. Click it for:
+While recording, an icon appears in the top bar — just the icon, with no timer beside it. Click it
+for:
 
 - **● Recording — 01:23** — live timer
 - **Pause / Resume**
 - **Stop & Save**
-- **Open recordings folder**
-- **Settings…**
+- **Stop & Discard…** — stop without saving anything (asks to confirm first)
 
 **Pause excludes paused time.** Record for 20 minutes but pause from 10:00–15:00 and the saved file
 is **15 minutes** — the paused span never reaches the file.
 
 There's no "recording started" notification; the tray icon already shows it. When you stop, audio is
-balanced in the background — you'll see a brief *"Processing recording…"*, then **"Recording saved"**
-with a **📁 Open Folder** button.
+balanced in the background — you'll see **"Saving recording…"** until it's done (a few minutes for an
+hour-long call), then **"Recording saved"** with a **📁 Open Folder** button.
 
 ### Settings
 
