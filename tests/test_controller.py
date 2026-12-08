@@ -39,3 +39,111 @@ def test_build_controls_kwargs_match_both_widgets():
     src = inspect.getsource(Controller._build_controls)
     for name in ("on_pause", "on_resume", "on_stop"):
         assert name in src, f"{name} missing from the controls it builds"
+
+
+# -- behaviour tests with fakes (no display, no ffmpeg) ---------------------
+
+import sys
+import types
+from pathlib import Path
+
+
+class _FakeNotifier:
+    def __init__(self):
+        self.calls = []
+
+    def info(self, summary, body="", **_kw):
+        self.calls.append(("info", summary))
+
+    def close_active(self):
+        pass
+
+
+class _FakeRecorder:
+    is_recording = False
+    is_finalizing = False
+
+    def start(self, path):
+        self.is_recording = True
+        self.path = path
+
+    def wait_finalize(self, timeout=900):
+        return self.path  # used when GLib is absent (headless)
+
+    def poll_finalize(self):
+        return True, self.path
+
+    def stop(self, discard=False, trim_end=0.0):
+        self.is_recording = False
+        return not discard
+
+    def pause(self):
+        pass
+
+    def resume(self):
+        pass
+
+    def elapsed(self):
+        return 120.0
+
+    def attach_session(self, session):
+        pass
+
+
+class _FakeTray:
+    built = 0
+
+    def __init__(self, on_pause, on_resume, on_stop):
+        type(self).built += 1
+        self.active = False
+
+    def show(self):
+        self.active = True
+
+    def close(self):
+        self.active = False
+
+    def update_time(self, seconds):
+        pass
+
+
+def _controller():
+    import tempfile
+    from meeting_recorder.config import Config, load_defaults
+    cfg = Config.from_dict(load_defaults())
+    cfg.output_dir = Path(tempfile.mkdtemp(prefix="mr-test-"))
+    cfg.record_screen = False  # no portal handshake
+    cfg.min_recording_seconds = 0
+    return Controller(cfg, _FakeNotifier(), _FakeRecorder())
+
+
+def _with_fake_tray(fn):
+    """Run fn with tray_indicator replaced by a module exposing _FakeTray."""
+    name = "meeting_recorder.tray_indicator"
+    saved = sys.modules.get(name)
+    fake = types.ModuleType(name)
+    fake.RecordingTray = _FakeTray
+    sys.modules[name] = fake
+    _FakeTray.built = 0
+    try:
+        fn()
+    finally:
+        if saved is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = saved
+
+
+def test_tray_is_reused_across_recordings():
+    """A second AppIndicator with the same id fails to register on D-Bus and
+    draws nothing, so every recording must reuse the first tray."""
+    def run():
+        c = _controller()
+        first = c._build_controls()
+        for _ in range(3):
+            c.start_manual()
+            c.stop_manual()
+            assert c._widget is None
+            assert c._build_controls() is first
+        assert _FakeTray.built == 1, f"built {_FakeTray.built} trays"
+    _with_fake_tray(run)

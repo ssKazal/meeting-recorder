@@ -93,7 +93,10 @@ class RecordingTray:
 
     # -- lifecycle (same surface as RecordingWidget) -----------------------
     def show(self) -> None:
+        # The controller reuses one tray for every recording, so clear what
+        # the previous one left in the menu.
         self.paused = False
+        self.header.set_label("● Recording — 00:00")
         self._refresh()
         self.ind.set_status(AppIndicator3.IndicatorStatus.ACTIVE)
 

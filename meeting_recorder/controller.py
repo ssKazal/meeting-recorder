@@ -37,7 +37,8 @@ class Controller:
         self.state = State.IDLE
         self._app: str | None = None
         self._ignored_session = False
-        self._widget = None          # floating RecordingWidget (if display present)
+        self._widget = None          # controls on screen now: tray or floating pill
+        self._tray = None            # the one RecordingTray, reused across recordings
         self._timer_source = None    # GLib timeout id for the elapsed-time updates
         self._session = None         # Wayland ScreenCast session, while recording
         self._pending_path = None    # output path awaiting the portal handshake
@@ -265,13 +266,23 @@ class Controller:
             self._widget = None
 
     def _build_controls(self):
-        """Prefer the top-bar tray icon; fall back to the floating pill."""
+        """Prefer the top-bar tray icon; fall back to the floating pill.
+
+        The tray is built once and reused. An AppIndicator exports itself on
+        D-Bus at a path derived from its id, and the old one is never freed
+        (its menu's callbacks keep it alive), so a second indicator with the
+        same id failed with "An object is already exported" and drew nothing:
+        every recording after the first in a daemon's life had no tray icon.
+        """
+        if self._tray is not None:
+            return self._tray
         kwargs = dict(on_pause=self.recorder.pause,
                       on_resume=self.recorder.resume,
                       on_stop=self._on_widget_stop)
         try:
             from .tray_indicator import RecordingTray
-            return RecordingTray(**kwargs)
+            self._tray = RecordingTray(**kwargs)
+            return self._tray
         except Exception:
             LOG.warning("Tray icon unavailable, falling back to the floating "
                         "pill", exc_info=True)
