@@ -52,6 +52,12 @@ class _FakeNotifier:
     def __init__(self):
         self.calls = []
 
+    def saving(self, summary, body=""):
+        self.calls.append(("saving", summary))
+
+    def close_saving(self):
+        self.calls.append(("close_saving",))
+
     def info(self, summary, body="", **_kw):
         self.calls.append(("info", summary))
 
@@ -146,6 +152,29 @@ def test_tray_is_reused_across_recordings():
             assert c._widget is None
             assert c._build_controls() is first
         assert _FakeTray.built == 1, f"built {_FakeTray.built} trays"
+    _with_fake_tray(run)
+
+
+def test_saving_notice_shown_then_replaced_by_saved():
+    def run():
+        c = _controller()
+        c.start_manual()
+        c.stop_manual()
+        c._notify_finalized(c.cfg.output_dir / "x.mkv")  # no-op if already done
+        calls = c.notifier.calls
+        assert ("saving", "Saving recording…") in calls
+        assert calls.index(("close_saving",)) < calls.index(("info", "Recording saved"))
+    _with_fake_tray(run)
+
+
+def test_discarded_recording_shows_no_saving_notice():
+    def run():
+        c = _controller()
+        c.cfg.min_recording_seconds = 10_000
+        c._app = "Zoom"
+        c._begin_recording()
+        c.on_meeting_stop()
+        assert not any(k[0] == "saving" for k in c.notifier.calls)
     _with_fake_tray(run)
 
 

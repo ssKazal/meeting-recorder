@@ -6,11 +6,12 @@ States: IDLE -> PROMPTING -> RECORDING -> IDLE.
 - Meeting ends      : stop + save, notify, return to IDLE.
 An ignored session is remembered so we don't re-prompt for the same call.
 
-Only two notifications are shown, deliberately: the Record/Ignore prompt, and
-the "saved" result at the end (plus a failure notice, which would otherwise
-lose a recording silently). Progress and status are the tray icon's job —
-anything more is noise during a call. "Saved" carries an Open Folder button:
-a button has to be clicked, so the file manager never appears unbidden.
+Notifications are kept few, deliberately: the Record/Ignore prompt, a
+"Saving…" notice while the file is finalized after the call, and the "saved"
+result that replaces it (or a failure notice, which would otherwise lose a
+recording silently). Status *during* the call is the tray icon's job —
+anything more is noise. "Saved" carries an Open Folder button: a button has
+to be clicked, so the file manager never appears unbidden.
 """
 
 from __future__ import annotations
@@ -197,6 +198,11 @@ class Controller:
             return
         # Finalize (denoise + normalize + mix) runs in the background so the
         # daemon stays responsive; poll it and notify when the file is ready.
+        # It takes minutes for a long call, and the tray icon is already gone,
+        # so say that saving is underway — otherwise it looks like nothing
+        # happened.
+        self.notifier.saving("Saving recording…",
+                             "Processing audio — the file will be ready shortly.")
         try:
             from gi.repository import GLib
             GLib.timeout_add(1000, self._poll_finalize)
@@ -232,6 +238,7 @@ class Controller:
         # watching, so both can land here for one recording — report once.
         if self._run_done:
             return
+        self.notifier.close_saving()
         # These stay on screen until dismissed: "saved" is clickable (opening the
         # folder), and a failure needs to be seen.
         if path is None:

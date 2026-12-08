@@ -37,6 +37,7 @@ class Notifier:
         # Keep a reference so the notification isn't GC'd before the user acts.
         self._active = None
         self._live: set = set()  # notifications still awaiting a click/close
+        self._saving = None      # the "Saving…" notice while finalize runs
 
     # -- fallback -----------------------------------------------------------
     @staticmethod
@@ -87,6 +88,36 @@ class Notifier:
         except Exception:  # pragma: no cover
             self._live.discard(note)
             self._fallback(summary, body)
+
+    # -- "saving…" while finalize runs ---------------------------------------
+    def saving(self, summary: str, body: str = "") -> None:
+        """Show a progress notice that lasts until `close_saving()`.
+
+        Finalize can take minutes, so the notice never expires on its own;
+        normal urgency lets GNOME slide the banner away after a few seconds
+        while it stays in the notification centre. Unlike `info()`, this one
+        *is* closed explicitly — once the file is saved it is stale.
+        """
+        self.close_saving()
+        if not self._ready:
+            self._fallback(summary, body)
+            return
+        note = Notify.Notification.new(summary, body, "document-save")
+        note.set_timeout(Notify.EXPIRES_NEVER)
+        self._saving = note
+        try:
+            note.show()
+        except Exception:  # pragma: no cover
+            self._saving = None
+            self._fallback(summary, body)
+
+    def close_saving(self) -> None:
+        note, self._saving = self._saving, None
+        if note is not None:
+            try:
+                note.close()
+            except Exception:  # pragma: no cover - already dismissed
+                pass
 
     @property
     def has_live_notifications(self) -> bool:
