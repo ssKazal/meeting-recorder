@@ -1,9 +1,10 @@
 """System-tray recording control (AppIndicator3).
 
 Shows an icon in the GNOME top bar while recording — the icon only, no timer
-text beside it. Clicking it opens a menu with the live timer, Pause/Resume
-and Stop & Save. Deliberately nothing else — the menu is for controlling the
-recording in front of you, not a launcher.
+text beside it. Clicking it opens a menu with the live timer, Pause/Resume,
+Stop & Save and Stop & Discard (which asks first). Deliberately nothing
+else — the menu is for controlling the recording in front of you, not a
+launcher.
 Requires the `ubuntu-appindicators` shell extension (enabled by default on
 Ubuntu GNOME).
 
@@ -21,7 +22,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("AppIndicator3", "0.1")
 from gi.repository import AppIndicator3, Gtk  # noqa: E402
 
-from .recording_widget import _fmt  # noqa: E402  (shared MM:SS formatter)
+from .recording_widget import DiscardConfirm, _fmt  # noqa: E402
 from .utils import LOG  # noqa: E402
 
 _ID = "meeting-recorder"
@@ -58,10 +59,13 @@ class RecordingTray:
 
     def __init__(self, on_pause: Callable[[], None],
                  on_resume: Callable[[], None],
-                 on_stop: Callable[[], None]) -> None:
+                 on_stop: Callable[[], None],
+                 on_discard: Callable[[], None]) -> None:
         self.on_pause = on_pause
         self.on_resume = on_resume
         self.on_stop = on_stop
+        self.on_discard = on_discard
+        self._confirm = DiscardConfirm()
         self.paused = False
 
         self.ind = AppIndicator3.Indicator.new(
@@ -85,6 +89,11 @@ class RecordingTray:
         self.stop_item.connect("activate", lambda _i: self.on_stop())
         self._add(self.stop_item)
 
+        self.discard_item = Gtk.MenuItem(label="Stop & Discard…")
+        self.discard_item.connect(
+            "activate", lambda _i: self._confirm.ask(self.on_discard))
+        self._add(self.discard_item)
+
         self.menu.show_all()
         self.ind.set_menu(self.menu)
 
@@ -102,6 +111,7 @@ class RecordingTray:
         self.ind.set_status(AppIndicator3.IndicatorStatus.ACTIVE)
 
     def close(self) -> None:
+        self._confirm.cancel()
         self.ind.set_status(AppIndicator3.IndicatorStatus.PASSIVE)
 
     def update_time(self, seconds: float) -> None:

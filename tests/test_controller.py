@@ -37,7 +37,7 @@ def test_build_controls_calls_the_tray_with_arguments_it_accepts():
 def test_build_controls_kwargs_match_both_widgets():
     """Tray and pill are interchangeable, so both must accept the same kwargs."""
     src = inspect.getsource(Controller._build_controls)
-    for name in ("on_pause", "on_resume", "on_stop"):
+    for name in ("on_pause", "on_resume", "on_stop", "on_discard"):
         assert name in src, f"{name} missing from the controls it builds"
 
 
@@ -81,6 +81,7 @@ class _FakeRecorder:
 
     def stop(self, discard=False, trim_end=0.0):
         self.is_recording = False
+        self.discarded = discard
         return not discard
 
     def pause(self):
@@ -99,7 +100,7 @@ class _FakeRecorder:
 class _FakeTray:
     built = 0
 
-    def __init__(self, on_pause, on_resume, on_stop):
+    def __init__(self, on_pause, on_resume, on_stop, on_discard):
         type(self).built += 1
         self.active = False
 
@@ -184,3 +185,32 @@ def test_tray_does_not_put_the_timer_in_the_panel():
         "meeting_recorder", "tray_indicator.py").read_text()
     assert "ind.set_label(" not in src, \
         "tray sets a panel label again"
+
+
+def test_discard_stops_without_saving():
+    def run():
+        c = _controller()
+        finished = []
+        c.on_finished = finished.append
+        c.start_manual()
+        c._on_widget_discard()
+        assert c.state.value == "idle"
+        assert c.recorder.discarded is True
+        assert c._widget is None
+        assert not any(k[0] == "saving" for k in c.notifier.calls)
+        assert ("info", "Recording discarded") in c.notifier.calls
+        assert finished == [None]
+    _with_fake_tray(run)
+
+
+def test_discard_after_the_call_ended_is_a_no_op():
+    """The confirm dialog can outlive the recording; a late Discard must not
+    touch the recording that is already being saved."""
+    def run():
+        c = _controller()
+        c.start_manual()
+        c.stop_manual()
+        c._on_widget_discard()
+        assert c.recorder.discarded is False
+        assert ("info", "Recording discarded") not in c.notifier.calls
+    _with_fake_tray(run)

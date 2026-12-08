@@ -9,9 +9,11 @@ An ignored session is remembered so we don't re-prompt for the same call.
 Notifications are kept few, deliberately: the Record/Ignore prompt, a
 "Saving…" notice while the file is finalized after the call, and the "saved"
 result that replaces it (or a failure notice, which would otherwise lose a
-recording silently). Status *during* the call is the tray icon's job —
-anything more is noise. "Saved" carries an Open Folder button: a button has
-to be clicked, so the file manager never appears unbidden.
+recording silently). Discarding from the tray gets a short "discarded" notice
+instead, so it is clear nothing was saved. Status *during* the call is the
+tray icon's job — anything more is noise. "Saved" carries an Open Folder
+button: a button has to be clicked, so the file manager never appears
+unbidden.
 """
 
 from __future__ import annotations
@@ -172,11 +174,19 @@ class Controller:
         self.state = State.RECORDING
         self._show_widget()  # no-op when _begin_recording already showed it
 
-    def _finish_recording(self, trim_end: float = 0.0) -> None:
+    def _finish_recording(self, trim_end: float = 0.0,
+                          discard: bool = False) -> None:
         self._close_widget()
         if not self.recorder.is_recording:
             # The call ended while the portal dialog was still up.
             self._close_portal()
+            self._run_complete(None)
+            return
+        if discard:
+            self.recorder.stop(discard=True)
+            self._close_portal()
+            LOG.info("Discarded by the user; nothing saved")
+            self.notifier.info("Recording discarded", "Nothing was saved.")
             self._run_complete(None)
             return
         # min_recording_seconds exists to drop false-positive meeting detections;
@@ -285,7 +295,8 @@ class Controller:
             return self._tray
         kwargs = dict(on_pause=self.recorder.pause,
                       on_resume=self.recorder.resume,
-                      on_stop=self._on_widget_stop)
+                      on_stop=self._on_widget_stop,
+                      on_discard=self._on_widget_discard)
         try:
             from .tray_indicator import RecordingTray
             self._tray = RecordingTray(**kwargs)
@@ -310,6 +321,14 @@ class Controller:
         if self.state is State.RECORDING:
             LOG.info("User stopped recording from the widget")
             self._finish_recording()
+            self.state = State.IDLE
+
+    def _on_widget_discard(self) -> None:
+        # Not RECORDING any more means the call ended while the confirm dialog
+        # was up, and that recording is already being saved — leave it be.
+        if self.state is State.RECORDING:
+            LOG.info("User discarded the recording from the widget")
+            self._finish_recording(discard=True)
             self.state = State.IDLE
 
     def _close_widget(self) -> None:
