@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.6] — 2026-12-08
 
 ### Fixed
 - **The tray icon was missing on every recording after the first.** Each
@@ -346,7 +346,7 @@ First release.
   apply to new recordings only.
 - Drag-selecting a capture region needs the optional `slop` package.
 
-[Unreleased]: https://github.com/ssKazal/meeting-recorder/compare/v0.3.5...HEAD
+[0.3.6]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.6
 [0.3.5]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.5
 [0.3.4]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.4
 [0.3.3]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.3
