@@ -6,11 +6,14 @@ States: IDLE -> PROMPTING -> RECORDING -> IDLE.
 - Meeting ends      : stop + save, notify, return to IDLE.
 An ignored session is remembered so we don't re-prompt for the same call.
 
-Only two notifications are shown, deliberately: the Record/Ignore prompt, and
-the "saved" result at the end (plus a failure notice, which would otherwise
-lose a recording silently). Progress and status are the tray icon's job —
-anything more is noise during a call. "Saved" carries an Open Folder button:
-a button has to be clicked, so the file manager never appears unbidden.
+Notifications are kept few, deliberately: the Record/Ignore prompt, a
+"Saving…" notice while the file is finalized after the call, and the "saved"
+result that replaces it (or a failure notice, which would otherwise lose a
+recording silently). Discarding from the tray gets a short "discarded" notice
+instead, so it is clear nothing was saved. Status *during* the call is the
+tray icon's job — anything more is noise. "Saved" carries an Open Folder
+button: a button has to be clicked, so the file manager never appears
+unbidden.
 """
 
 from __future__ import annotations
@@ -37,7 +40,8 @@ class Controller:
         self.state = State.IDLE
         self._app: str | None = None
         self._ignored_session = False
-        self._widget = None          # floating RecordingWidget (if display present)
+        self._widget = None          # controls on screen now: tray or floating pill
+        self._tray = None            # the one RecordingTray, reused across recordings
         self._timer_source = None    # GLib timeout id for the elapsed-time updates
         self._session = None         # Wayland ScreenCast session, while recording
         self._pending_path = None    # output path awaiting the portal handshake
@@ -170,11 +174,19 @@ class Controller:
         self.state = State.RECORDING
         self._show_widget()  # no-op when _begin_recording already showed it
 
-    def _finish_recording(self, trim_end: float = 0.0) -> None:
+    def _finish_recording(self, trim_end: float = 0.0,
+                          discard: bool = False) -> None:
         self._close_widget()
         if not self.recorder.is_recording:
             # The call ended while the portal dialog was still up.
             self._close_portal()
+            self._run_complete(None)
+            return
+        if discard:
+            self.recorder.stop(discard=True)
+            self._close_portal()
+            LOG.info("Discarded by the user; nothing saved")
+            self.notifier.info("Recording discarded", "Nothing was saved.")
             self._run_complete(None)
             return
         # min_recording_seconds exists to drop false-positive meeting detections;
@@ -196,6 +208,11 @@ class Controller:
             return
         # Finalize (denoise + normalize + mix) runs in the background so the
         # daemon stays responsive; poll it and notify when the file is ready.
+        # It takes minutes for a long call, and the tray icon is already gone,
+        # so say that saving is underway — otherwise it looks like nothing
+        # happened.
+        self.notifier.saving("Saving recording…",
+                             "Processing audio — the file will be ready shortly.")
         try:
             from gi.repository import GLib
             GLib.timeout_add(1000, self._poll_finalize)
@@ -231,6 +248,7 @@ class Controller:
         # watching, so both can land here for one recording — report once.
         if self._run_done:
             return
+        self.notifier.close_saving()
         # These stay on screen until dismissed: "saved" is clickable (opening the
         # folder), and a failure needs to be seen.
         if path is None:
@@ -265,13 +283,24 @@ class Controller:
             self._widget = None
 
     def _build_controls(self):
-        """Prefer the top-bar tray icon; fall back to the floating pill."""
+        """Prefer the top-bar tray icon; fall back to the floating pill.
+
+        The tray is built once and reused. An AppIndicator exports itself on
+        D-Bus at a path derived from its id, and the old one is never freed
+        (its menu's callbacks keep it alive), so a second indicator with the
+        same id failed with "An object is already exported" and drew nothing:
+        every recording after the first in a daemon's life had no tray icon.
+        """
+        if self._tray is not None:
+            return self._tray
         kwargs = dict(on_pause=self.recorder.pause,
                       on_resume=self.recorder.resume,
-                      on_stop=self._on_widget_stop)
+                      on_stop=self._on_widget_stop,
+                      on_discard=self._on_widget_discard)
         try:
             from .tray_indicator import RecordingTray
-            return RecordingTray(**kwargs)
+            self._tray = RecordingTray(**kwargs)
+            return self._tray
         except Exception:
             LOG.warning("Tray icon unavailable, falling back to the floating "
                         "pill", exc_info=True)
@@ -292,6 +321,14 @@ class Controller:
         if self.state is State.RECORDING:
             LOG.info("User stopped recording from the widget")
             self._finish_recording()
+            self.state = State.IDLE
+
+    def _on_widget_discard(self) -> None:
+        # Not RECORDING any more means the call ended while the confirm dialog
+        # was up, and that recording is already being saved — leave it be.
+        if self.state is State.RECORDING:
+            LOG.info("User discarded the recording from the widget")
+            self._finish_recording(discard=True)
             self.state = State.IDLE
 
     def _close_widget(self) -> None:

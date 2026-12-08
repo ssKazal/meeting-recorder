@@ -37,5 +37,180 @@ def test_build_controls_calls_the_tray_with_arguments_it_accepts():
 def test_build_controls_kwargs_match_both_widgets():
     """Tray and pill are interchangeable, so both must accept the same kwargs."""
     src = inspect.getsource(Controller._build_controls)
-    for name in ("on_pause", "on_resume", "on_stop"):
+    for name in ("on_pause", "on_resume", "on_stop", "on_discard"):
         assert name in src, f"{name} missing from the controls it builds"
+
+
+# -- behaviour tests with fakes (no display, no ffmpeg) ---------------------
+
+import sys
+import types
+from pathlib import Path
+
+
+class _FakeNotifier:
+    def __init__(self):
+        self.calls = []
+
+    def saving(self, summary, body=""):
+        self.calls.append(("saving", summary))
+
+    def close_saving(self):
+        self.calls.append(("close_saving",))
+
+    def info(self, summary, body="", **_kw):
+        self.calls.append(("info", summary))
+
+    def close_active(self):
+        pass
+
+
+class _FakeRecorder:
+    is_recording = False
+    is_finalizing = False
+
+    def start(self, path):
+        self.is_recording = True
+        self.path = path
+
+    def wait_finalize(self, timeout=900):
+        return self.path  # used when GLib is absent (headless)
+
+    def poll_finalize(self):
+        return True, self.path
+
+    def stop(self, discard=False, trim_end=0.0):
+        self.is_recording = False
+        self.discarded = discard
+        return not discard
+
+    def pause(self):
+        pass
+
+    def resume(self):
+        pass
+
+    def elapsed(self):
+        return 120.0
+
+    def attach_session(self, session):
+        pass
+
+
+class _FakeTray:
+    built = 0
+
+    def __init__(self, on_pause, on_resume, on_stop, on_discard):
+        type(self).built += 1
+        self.active = False
+
+    def show(self):
+        self.active = True
+
+    def close(self):
+        self.active = False
+
+    def update_time(self, seconds):
+        pass
+
+
+def _controller():
+    import tempfile
+    from meeting_recorder.config import Config, load_defaults
+    cfg = Config.from_dict(load_defaults())
+    cfg.output_dir = Path(tempfile.mkdtemp(prefix="mr-test-"))
+    cfg.record_screen = False  # no portal handshake
+    cfg.min_recording_seconds = 0
+    return Controller(cfg, _FakeNotifier(), _FakeRecorder())
+
+
+def _with_fake_tray(fn):
+    """Run fn with tray_indicator replaced by a module exposing _FakeTray."""
+    name = "meeting_recorder.tray_indicator"
+    saved = sys.modules.get(name)
+    fake = types.ModuleType(name)
+    fake.RecordingTray = _FakeTray
+    sys.modules[name] = fake
+    _FakeTray.built = 0
+    try:
+        fn()
+    finally:
+        if saved is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = saved
+
+
+def test_tray_is_reused_across_recordings():
+    """A second AppIndicator with the same id fails to register on D-Bus and
+    draws nothing, so every recording must reuse the first tray."""
+    def run():
+        c = _controller()
+        first = c._build_controls()
+        for _ in range(3):
+            c.start_manual()
+            c.stop_manual()
+            assert c._widget is None
+            assert c._build_controls() is first
+        assert _FakeTray.built == 1, f"built {_FakeTray.built} trays"
+    _with_fake_tray(run)
+
+
+def test_saving_notice_shown_then_replaced_by_saved():
+    def run():
+        c = _controller()
+        c.start_manual()
+        c.stop_manual()
+        c._notify_finalized(c.cfg.output_dir / "x.mkv")  # no-op if already done
+        calls = c.notifier.calls
+        assert ("saving", "Saving recording…") in calls
+        assert calls.index(("close_saving",)) < calls.index(("info", "Recording saved"))
+    _with_fake_tray(run)
+
+
+def test_discarded_recording_shows_no_saving_notice():
+    def run():
+        c = _controller()
+        c.cfg.min_recording_seconds = 10_000
+        c._app = "Zoom"
+        c._begin_recording()
+        c.on_meeting_stop()
+        assert not any(k[0] == "saving" for k in c.notifier.calls)
+    _with_fake_tray(run)
+
+
+def test_tray_does_not_put_the_timer_in_the_panel():
+    """The timer lives in the menu only; the panel shows the icon alone."""
+    src = Path(__file__).resolve().parents[1].joinpath(
+        "meeting_recorder", "tray_indicator.py").read_text()
+    assert "ind.set_label(" not in src, \
+        "tray sets a panel label again"
+
+
+def test_discard_stops_without_saving():
+    def run():
+        c = _controller()
+        finished = []
+        c.on_finished = finished.append
+        c.start_manual()
+        c._on_widget_discard()
+        assert c.state.value == "idle"
+        assert c.recorder.discarded is True
+        assert c._widget is None
+        assert not any(k[0] == "saving" for k in c.notifier.calls)
+        assert ("info", "Recording discarded") in c.notifier.calls
+        assert finished == [None]
+    _with_fake_tray(run)
+
+
+def test_discard_after_the_call_ended_is_a_no_op():
+    """The confirm dialog can outlive the recording; a late Discard must not
+    touch the recording that is already being saved."""
+    def run():
+        c = _controller()
+        c.start_manual()
+        c.stop_manual()
+        c._on_widget_discard()
+        assert c.recorder.discarded is False
+        assert ("info", "Recording discarded") not in c.notifier.calls
+    _with_fake_tray(run)

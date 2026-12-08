@@ -1,7 +1,7 @@
 """Floating recording-control widget (top-right, always on top).
 
-A small pill showing a blinking record dot + elapsed time, with Pause/Resume and
-Stop buttons — like the controls other screen recorders overlay while recording.
+A small pill showing a blinking record dot + elapsed time, with Pause/Resume,
+Stop (save) and Discard buttons — like the controls other screen recorders overlay while recording.
 It runs on the same GLib main loop as the daemon. Creation is guarded by the
 caller so a missing display never breaks recording.
 """
@@ -38,13 +38,60 @@ def _fmt(seconds: float) -> str:
     return f"{h:d}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
+class DiscardConfirm:
+    """"Discard this recording?" dialog, shared by the tray and the pill.
+
+    Discarding cannot be undone and the menu item sits right under Stop &
+    Save, so one stray click must not throw a meeting away. Non-blocking: the
+    answer arrives through the `response` signal on the daemon's GLib loop.
+    """
+
+    def __init__(self) -> None:
+        self._dialog: Gtk.Dialog | None = None
+
+    def ask(self, on_confirm: Callable[[], None]) -> None:
+        if self._dialog is not None:
+            self._dialog.present()  # already asking
+            return
+        dlg = Gtk.MessageDialog(
+            message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.NONE,
+            text="Discard this recording?")
+        dlg.format_secondary_text(
+            "Recording stops and nothing is saved. This can't be undone.")
+        dlg.set_title("Smart Meeting Recorder")
+        dlg.set_keep_above(True)
+        dlg.add_button("Keep Recording", Gtk.ResponseType.CANCEL)
+        discard = dlg.add_button("Discard", Gtk.ResponseType.ACCEPT)
+        discard.get_style_context().add_class("destructive-action")
+        dlg.set_default_response(Gtk.ResponseType.CANCEL)
+
+        def _response(d: Gtk.Dialog, response: int) -> None:
+            self.cancel()
+            if response == Gtk.ResponseType.ACCEPT:
+                on_confirm()
+
+        dlg.connect("response", _response)
+        self._dialog = dlg
+        dlg.show_all()
+
+    def cancel(self) -> None:
+        """Drop an open dialog — e.g. the call ended while it was up."""
+        dlg, self._dialog = self._dialog, None
+        if dlg is not None:
+            dlg.destroy()
+
+
 class RecordingWidget:
     def __init__(self, on_pause: Callable[[], None],
                  on_resume: Callable[[], None],
-                 on_stop: Callable[[], None]) -> None:
+                 on_stop: Callable[[], None],
+                 on_discard: Callable[[], None]) -> None:
         self.on_pause = on_pause
         self.on_resume = on_resume
         self.on_stop = on_stop
+        self.on_discard = on_discard
+        self._confirm = DiscardConfirm()
         self.paused = False
         self._blink_on = True
         self._blink_source: int | None = None
@@ -92,6 +139,12 @@ class RecordingWidget:
         self.stop_btn.connect("clicked", lambda _b: self.on_stop())
         pill.pack_start(self.stop_btn, False, False, 0)
 
+        self.discard_btn = Gtk.Button(label="✕")
+        self.discard_btn.set_tooltip_text("Stop & discard (nothing saved)")
+        self.discard_btn.connect(
+            "clicked", lambda _b: self._confirm.ask(self.on_discard))
+        pill.pack_start(self.discard_btn, False, False, 0)
+
     # -- lifecycle ---------------------------------------------------------
     def show(self) -> None:
         self.win.show_all()
@@ -100,6 +153,7 @@ class RecordingWidget:
         self._blink_source = GLib.timeout_add(600, self._blink)
 
     def close(self) -> None:
+        self._confirm.cancel()
         if self._blink_source is not None:
             GLib.source_remove(self._blink_source)
             self._blink_source = None
