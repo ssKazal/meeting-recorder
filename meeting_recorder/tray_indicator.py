@@ -1,8 +1,9 @@
 """System-tray recording control (AppIndicator3).
 
-Shows an icon in the GNOME top bar while recording; clicking it opens a menu
-with the live timer, Pause/Resume and Stop & Save. Deliberately nothing else —
-the menu is for controlling the recording in front of you, not a launcher.
+Shows an icon in the GNOME top bar while recording — the icon only, no timer
+text beside it. Clicking it opens a menu with the live timer, Pause/Resume
+and Stop & Save. Deliberately nothing else — the menu is for controlling the
+recording in front of you, not a launcher.
 Requires the `ubuntu-appindicators` shell extension (enabled by default on
 Ubuntu GNOME).
 
@@ -105,9 +106,10 @@ class RecordingTray:
 
     def update_time(self, seconds: float) -> None:
         state = "Paused" if self.paused else "● Recording"
+        # Only inside the menu: the top bar shows the icon alone, and the timer
+        # is one click away. A ticking label in the panel is a distraction
+        # during the call.
         self.header.set_label(f"{state} — {_fmt(seconds)}")
-        # Some shells render a label next to the icon; harmless if ignored.
-        self.ind.set_label(f" {_fmt(seconds)}", "00:00")
 
     # -- menu actions ------------------------------------------------------
     def _on_pause_activate(self, _item: Gtk.MenuItem) -> None:

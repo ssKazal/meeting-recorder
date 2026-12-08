@@ -147,3 +147,11 @@ def test_tray_is_reused_across_recordings():
             assert c._build_controls() is first
         assert _FakeTray.built == 1, f"built {_FakeTray.built} trays"
     _with_fake_tray(run)
+
+
+def test_tray_does_not_put_the_timer_in_the_panel():
+    """The timer lives in the menu only; the panel shows the icon alone."""
+    src = Path(__file__).resolve().parents[1].joinpath(
+        "meeting_recorder", "tray_indicator.py").read_text()
+    assert "ind.set_label(" not in src, \
+        "tray sets a panel label again"
