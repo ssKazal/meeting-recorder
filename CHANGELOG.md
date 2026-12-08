@@ -4,6 +4,32 @@ All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.6] — 2026-12-08
+
+### Fixed
+- **The tray icon was missing on every recording after the first.** Each
+  recording built a new tray indicator with the same id, but the old one was
+  never freed — its menu's callbacks kept it alive — so the new one could not
+  register on D-Bus (`An object is already exported…` in the service log) and
+  drew nothing. Recording carried on normally and nothing raised, so the
+  floating pill did not appear either: you were left with no controls at all.
+  The tray is now built once and reused for every recording.
+
+### Added
+- **Stop & Discard…** in the tray menu (✕ on the floating pill) ends a
+  recording without saving it: capture stops, the segments recorded so far are
+  deleted and nothing is finalized. It asks for confirmation first, since it
+  cannot be undone and sits right under Stop & Save. If the call ends while
+  the dialog is open, the recording is saved as usual.
+- A **"Saving recording…"** notification while the file is finalized after the
+  call — a few minutes for an hour-long meeting, during which nothing on screen
+  used to say a file was on its way. It is replaced by "Recording saved" (or
+  "Recording failed") when done.
+
+### Changed
+- The top bar shows the recording icon only; the ticking timer beside it is
+  gone. The live timer is still in the menu, one click away.
+
 ## [0.3.5] — 2026-07-19
 
 ### Fixed
@@ -320,6 +346,7 @@ First release.
   apply to new recordings only.
 - Drag-selecting a capture region needs the optional `slop` package.
 
+[0.3.6]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.6
 [0.3.5]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.5
 [0.3.4]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.4
 [0.3.3]: https://github.com/ssKazal/meeting-recorder/releases/tag/v0.3.3
