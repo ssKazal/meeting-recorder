@@ -257,6 +257,13 @@ No Python packages are required — the app runs on the system `python3` with th
 See [CLAUDE.md](CLAUDE.md) for the architecture rationale (especially *why audio filters must not run
 during live capture*).
 
+### Releasing
+
+Maintainers: the full checklist is in [CONTRIBUTING.md](CONTRIBUTING.md#releasing-maintainers). In
+short — bump the version in a `Release X.Y.Z` commit, **merge it into `main`**, then push a `vX.Y.Z`
+tag from `main`. CI builds the `.deb` and publishes the release; never create the release by hand
+on GitHub.
+
 ## Known limitations
 
 - **X11 is the recommended session.** Wayland is supported and tested, but its capture path goes
