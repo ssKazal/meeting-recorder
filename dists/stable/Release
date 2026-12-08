@@ -1,24 +1,24 @@
 Architectures: all
 Codename: stable
 Components: main
-Date: Sun, 19 Jul 2026 11:05:11 +0000
+Date: Tue, 08 Dec 2026 07:06:53 +0000
 Description: Smart Meeting Recorder APT repository
 Label: Smart Meeting Recorder
 Origin: meeting-recorder
 Suite: stable
 MD5Sum:
- ee6fc396644ac8e07b968fb56d218e84              211 Release
- dfbab8bbf3ce2f3b25b2771df7968b6c             2194 main/binary-all/Packages
- e952ab7b2965ab8cab50058e5afaf342             1191 main/binary-all/Packages.gz
+ e494713797d4bf83658093f621249a03              211 Release
+ a490697ec89a0b89eac9cc284c059a49             2194 main/binary-all/Packages
+ e78c91b1d4f8011238eb4dce49880258             1190 main/binary-all/Packages.gz
 SHA1:
- 6c2f9674c7c0dbe4931cfd59efdc06adb9a73320              211 Release
- 271da2112db8541072d38620040ca2414a1390d3             2194 main/binary-all/Packages
- 56b61db33816c484452df19754b89db6ba351459             1191 main/binary-all/Packages.gz
+ b7d016ad31f98ec72c61fc9e7e532612c383de5e              211 Release
+ 91dd663dfd23213ad7a9f403a9aeffd3686e72ff             2194 main/binary-all/Packages
+ d9dcdb358aafa39edb5b7b4029f86b097e2a0fd1             1190 main/binary-all/Packages.gz
 SHA256:
- 6e2217d820443bbc78c26b2eebd47bbdb04f6a15a04b8d1d386d63cce1ff64b3              211 Release
- eac6f69d80be8d5b5c9704f52ac81970fdc5676d92b32f0921c99b5823376605             2194 main/binary-all/Packages
- e44b53238f82e886eb5870d5be7f9cf3329e237a6c0952ce8626457c258c56b3             1191 main/binary-all/Packages.gz
+ 7837152cabbbb1840c045516a4ee0b4395cdc81b5e24244d2bc194b5f2fdd118              211 Release
+ 3d0890167aba087f7f5abed6963359ba3b9d5131902d95e7e271fe7aa5b612cb             2194 main/binary-all/Packages
+ ec23a88bd8346bbb6a167c133836cd0b62c8f6649c6be8aac49a894f50d39893             1190 main/binary-all/Packages.gz
 SHA512:
- 04f2220f482dbae9042eae9fac3446aeb4b4f6d3a51d35b0d720f87e91fa80c94f9942f0ca505f0f5da34eed9e9b14d197b076369f61ffcc7cd75a8f6d728856              211 Release
- 9532cc45b3015a9d02a1b87c6ea96d23e27bfc53099d21d78ee695d136910f710dd09e511cc79c819f1a32ac1f330904a32cf6fbb6ddb58d506f5999da019057             2194 main/binary-all/Packages
- 30b1d8f3efd4e10400c753509d0449f049313c4555b15d48bed562d06edd631118111d73b0cf9f9a51e194fabe80204f3cf302a1779ebeb887eae952337d226a             1191 main/binary-all/Packages.gz
+ cedd8dbc1e0390e8ca1e2e4eeb7dd6799fc2ff11c154c0ba34bf1d1c7128f512fcfe49cf3f2e4cf2e3cebf80c0aca656d8a4378eb8ab6a1f8e803af1fe982b9d              211 Release
+ 524ae5993c8084271c69e6379d33b71d69e5d952e7731e35bddcfa9e644ae8d3857d30e51b726d033dd61f0d1df476ddb63001f2a88dbffc0a1c670a787b91fc             2194 main/binary-all/Packages
+ 7cdeb704cbfd114b62b36234ee171f577d72e528d13f75ad2ea36b96e9c5d24ee09904a106721e92e4b78fdc9e395c0cf8882eff836b84ef4ffdb9be0d63e3ea             1190 main/binary-all/Packages.gz

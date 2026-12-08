@@ -1,5 +1,5 @@
 Package: meeting-recorder
-Version: 0.3.5
+Version: 0.3.6
 Architecture: all
 Maintainer: Md Salman Siddik Kazal  salmansiddik19@outlook.com
 Depends: python3 (>= 3.10),
@@ -17,11 +17,11 @@ Depends: python3 (>= 3.10),
 Recommends: gnome-shell-extension-appindicator,
             x11-utils,
             x11-xserver-utils
-Filename: pool/main/m/meeting-recorder/meeting-recorder_0.3.5_all.deb
-Size: 51970
-MD5sum: 52f73ec7f07550206f7bcff5a9437126
-SHA1: 5a5a072f90a3b5a89f9bf01e5c995e0b602f3d50
-SHA256: e46b8138cbc185fa3e73a551fecbcd78fc669bbb2cb0ea27775e22eef184cfea
+Filename: pool/main/m/meeting-recorder/meeting-recorder_0.3.6_all.deb
+Size: 53690
+MD5sum: 7a1215a27f4054ee36fcaedf82ed9e31
+SHA1: ad61a1737a321e9d83cc9476bdcc3e3a1c673a8d
+SHA256: 0c4b15af3d17499a5ec9261fd3f54f333cd4a9e118da7efb8a16ff08b87b9436
 Section: video
 Priority: optional
 Homepage: https://github.com/ssKazal/meeting-recorder
